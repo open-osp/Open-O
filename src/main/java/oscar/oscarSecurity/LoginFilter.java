@@ -80,7 +80,11 @@ public class LoginFilter extends OscarBaseFilter {
 		"/loginResource",
 		"/css/font/Roboto",
 		"/csrfguard",
-		"/mfa/"
+		"/mfa/",
+		// assets used by the pre-login OAuth authorize page (login/3rdpartyLogin.jsp); if these are not
+		// exempt the redirect to /logout.jsp invalidates the session holding the OAuth authenticity token
+		"/library/jquery/jquery-3.6.4.min.js",
+		"/library/bootstrap/3.0.0/css/bootstrap.css"
 	};
 	
 	private static final String[] EXEMPT_URLS_FOR_REQUEST_TIMEOUT = {

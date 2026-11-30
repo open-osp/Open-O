@@ -28,24 +28,32 @@
 <%@page import="org.apache.cxf.rs.security.oauth.data.OAuthAuthorizationData" %>
 <%@page import="org.apache.cxf.rs.security.oauth.data.OAuthPermission" %>
 <%@page import="oscar.login.OAuthSessionMerger" %>
+<%@page import="org.oscarehr.common.model.Provider" %>
+<%@page import="org.owasp.encoder.Encode" %>
+<jsp:useBean id="LoginResourceBean" beanName="oscar.login.LoginResourceBean" type="oscar.login.LoginResourceBean" />
 
 <%
-	boolean loggedIn= false;
-	if(session.getAttribute("user") != null) {
-		loggedIn=true;
+	/*
+	 * The "user" session attribute is set by LoginAction before MFA, forced password change and
+	 * manage-sessions checks, while LoggedInInfo / the logged in Provider are only created once login
+	 * fully completes. Only treat the user as logged in (and bind the request token to them) when the
+	 * login is complete; otherwise show the login form again.
+	 */
+	LoggedInInfo loggedInInfo = LoggedInInfo.getLoggedInInfoFromSession(request);
+	Provider loggedInProvider = (loggedInInfo != null) ? loggedInInfo.getLoggedInProvider() : null;
 
-        // Merge the session into our request token
-        
-        boolean didMerge = OAuthSessionMerger.mergeSession(request);
-        if (!didMerge) {
-            loggedIn = false; // Couldn't get the merge so request credentials again.
-        }
+	boolean loggedIn = false;
+	String providerName = "";
+	if (session.getAttribute("user") != null && loggedInProvider != null) {
+		// Merge the session into our request token; if that fails, request credentials again.
+		loggedIn = OAuthSessionMerger.mergeSession(request);
+		if (loggedIn && loggedInProvider.getFormattedName() != null) {
+			providerName = loggedInProvider.getFormattedName();
+		}
 	}
-	
+
 	OAuthAuthorizationData oauthData = (OAuthAuthorizationData)request.getAttribute("oauthauthorizationdata");
 	OOBAuthorizationResponse oauthOobResponse = (OOBAuthorizationResponse)request.getAttribute("oobauthorizationresponse");
-	
-	LoggedInInfo loggedInInfo=LoggedInInfo.getLoggedInInfoFromSession(request);
 %>
 
 
@@ -55,8 +63,8 @@
             <title>Login and Authorize 3rd party application</title>
             
 
-    <link href="<%=request.getContextPath() %>/css/bootstrap.css" rel="stylesheet">
-    <style type="text/css">
+    <link href="<%=request.getContextPath() %>/library/bootstrap/3.0.0/css/bootstrap.css" rel="stylesheet">
+    <style>
       body {
         padding-top: 40px;
         padding-bottom: 40px;
@@ -81,7 +89,7 @@
         margin-bottom: 10px;
       }
       .form-signin input[type="text"],
-      .form-signin input[type="password"],
+      .form-signin input[type="password"]
        {
         font-size: 16px;
         height: auto;
@@ -90,11 +98,8 @@
       }
 
     </style>
-    <link href="<%=request.getContextPath()%>/css/bootstrap-responsive.css" rel="stylesheet">
             
-            
-            
-            <script src="<%=request.getContextPath()%>/js/jquery-1.7.1.min.js"></script>
+            <script src="<%=request.getContextPath()%>/library/jquery/jquery-3.6.4.min.js"></script>
             <script>
             	function deny() {
             		$("#oauthDecision").val('deny');
@@ -111,29 +116,29 @@
             						$('#login_div').hide();
                         			$('#scope_div').show();
                         			$('#loggedin_div').show();
-                        			$('#providerName').html(data.providerName);
+                        			$('#providerName').text(data.providerName);
                                 } else {
                                     $('#login_error').show();
-                                    $('#login_error > span > span').html(data.error);
+                                    $('#login_error > span > span').text(data.error);
                                 }
             					
             		}, 'json');
             	}
             	
             	$(document).ready(function(){
-            		if('<%=loggedIn%>' == 'true') {
+            		if('<%=loggedIn%>' === 'true') {
             			
             			$('#login_div').hide();
             			$('#scope_div').show();
             			$('#loggedin_div').show();
-            			$('#providerName').html('<%if(loggedIn) {out.print(loggedInInfo.getLoggedInProvider().getFormattedName());}%>');
+            			$('#providerName').text('<%=Encode.forJavaScript(providerName)%>');
             		} else {
             			$('#login_div').show();
             			$('#scope_div').hide();
             			$('#loggedin_div').hide();
             		}
             		
-            		if('<%=(oauthOobResponse!=null)%>' == 'true') {
+            		if('<%=(oauthOobResponse!=null)%>' === 'true') {
             			$('#login_div').hide();
             		} 
             	});
@@ -143,34 +148,28 @@
     
     	<div class="container">
     		<div class="row">
-    			<div class="span5" >
+    			<div class="col-sm-5">
 					<div style="margin-top:25px;">
-				               <img src="<%=request.getContextPath() %>/images/OSCAR-LOGO.gif" width="450" height="274">
-				               
-				               <p>
-				               <font size="-1" face="Verdana, Arial, Helvetica, sans-serif">
-				                   
-				                   OSCAR McMaster <br>For more information, visit <a href="http://www.oscarcanada.org">www.oscarcanada.org</a><br>
-				                   
-				               </font>
-				       </p>
-				       
+                        <a target="_blank" href="${ LoginResourceBean.supportLink }" id="supportImageLink" >
+                            <img width="150px" src="${ pageContext.request.contextPath }/loginResource/supportLogo.png" alt="Support Image"
+                                 onerror="this.style.display='none'; document.getElementById('supportImageLink').style.display='none';">
+                        </a>
 				       </div>    				
     			</div>
-    			<div class="span7">
+    			<div class="col-sm-7">
     				<div id="login_div">
-    				<br/><br/>
+    				
 				       <form class="form-signin">
 				        <h2 class="form-signin-heading">Please sign in</h2>
-				        <input class="input-block-level" placeholder="Username" type="text" id="username">
-				        <input class="input-block-level" placeholder="Password" type="password" id="password">
-				        <input class="input-block-level" placeholder="Pin" type="password" id="pin">
+				        <input class="form-control" placeholder="Username" type="text" id="username">
+				        <input class="form-control" placeholder="Password" type="password" id="password">
+				        <input class="form-control" placeholder="Pin" type="password" id="pin">
 
                         <div id="login_error" class="help-block" style="display: none;">
-                            <span class="text-error"><strong>Login Failed: </strong><span></span></span>
+                            <span class="text-danger"><strong>Login Failed: </strong><span></span></span>
                         </div>
 
-				        <button class="btn btn-large btn-primary" type="button" onclick="submitCredentials()">Sign in</button>
+				        <button class="btn btn-lg btn-primary btn-block" type="button" onclick="submitCredentials()">Sign in</button>
 				      </form>    	
 			      </div>
 			      
@@ -180,43 +179,43 @@
 			      		if(oauthOobResponse != null) {
 			    
 			      	%>
-			     	 <h5>The Request token <%=oauthOobResponse.getRequestToken()%> has verifier <%=oauthOobResponse.getVerifier() %></h5>
+			     	 <h5>The Request token <%=Encode.forHtml(oauthOobResponse.getRequestToken())%> has verifier <%=Encode.forHtml(oauthOobResponse.getVerifier())%></h5>
 			      
 			      	<% } %>
 			      </div>
-			      <div id="loggedin_div">
+			      <div id="loggedin_div" style="display:none;">
 			      <%if(oauthData != null) {
 			      %>
-			      		<br/><br/>
+			      		
 				       <form class="form-signin">
 				        <h2 class="form-signin-heading">Welcome</h2>
 				        <h4><span id="providerName"></span></h4>      
 				      </form> 
-				      <br/><br/>
-                      <h5>The 3rd party application "<%=oauthData.getApplicationName()%>" is requesting access to your OSCAR account.<br>
-				          URL for <%=oauthData.getApplicationName() %> is <%=oauthData.getApplicationURI() %>.</h5>
+				      
+                      <h5>The 3rd party application "<%=Encode.forHtml(oauthData.getApplicationName())%>" is requesting access to your OSCAR account.<br>
+				          URL for <%=Encode.forHtml(oauthData.getApplicationName())%> is <%=Encode.forHtml(oauthData.getApplicationURI())%>.</h5>
 
                       <h5>Permissions requested:</h5>
-				        <form id="scopeForm" method="post" action="<%=oauthData.getReplyTo()%>;jsessionid=<%=session.getId()%>">
+				        <form id="scopeForm" method="post" action="<%=Encode.forHtmlAttribute(oauthData.getReplyTo())%>;jsessionid=<%=Encode.forHtmlAttribute(session.getId())%>">
 				        	
                             
 				        	<%
+				        	if (oauthData.getPermissions() != null) {
 				        	for(Object p:oauthData.getPermissions()) {
 				        		OAuthPermission perm = (OAuthPermission)p;
+				        		String permDescription = (perm.getDescription() != null) ? perm.getDescription().trim() : "";
 				        	%>
-                            <div class="control group">
-                                <div class="controls">
-                                    <label class="checkbox">
-                                        <input type="checkbox" readonly="readonly" checked="checked"> <%=perm.getDescription()%> <% if ("".equals(perm.getDescription().trim())) { %><em>Permission with no description</em><% } %>
-                                    </label>
-                                </div>
+                            <div class="checkbox">
+                                <label>
+                                    <input type="checkbox" readonly="readonly" checked="checked"> <%=Encode.forHtml(permDescription)%> <% if (permDescription.isEmpty()) { %><em>Permission with no description</em><% } %>
+                                </label>
                             </div>
-				        	<% } %>
+				        	<% } } %>
 				        	
-				            <input type="hidden" name="session_authenticity_token" value="<%=oauthData.getAuthenticityToken()%>"/>
-				            <input type="hidden" name="oauth_token" id="oauth_token" value="<%=oauthData.getOauthToken()%>"/>
+				            <input type="hidden" name="session_authenticity_token" value="<%=Encode.forHtmlAttribute(oauthData.getAuthenticityToken())%>"/>
+				            <input type="hidden" name="oauth_token" id="oauth_token" value="<%=Encode.forHtmlAttribute(oauthData.getOauthToken())%>"/>
 				            <input type="hidden" name="oauthDecision" id="oauthDecision" value="allow"/>
-                            <input type="submit" value="Authorize <%= oauthData.getApplicationName() %>" class="btn btn-primary"/>
+                            <input type="submit" value="Authorize <%=Encode.forHtmlAttribute(oauthData.getApplicationName())%>" class="btn btn-primary"/>
 				           	<input type="button" value="Cancel" onClick="deny();" class="btn btn-danger" />
 				        </form>
 	        		<% } %>

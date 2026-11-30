@@ -46,7 +46,6 @@ import org.oscarehr.managers.MfaManager;
 import org.oscarehr.managers.SecurityManager;
 import org.oscarehr.managers.UserSessionManager;
 import org.oscarehr.util.*;
-import org.owasp.encoder.Encode;
 import org.springframework.context.ApplicationContext;
 import org.springframework.web.context.support.WebApplicationContextUtils;
 import oscar.OscarProperties;
@@ -1037,7 +1036,10 @@ public final class LoginAction extends DispatchAction {
         Provider prov = this.providerDao.getProvider((String) request.getSession().getAttribute("user"));
         JSONObject json = new JSONObject();
         json.put("success", true);
-        json.put("providerName", Encode.forJavaScript(prov.getFormattedName()));
+        // Raw value: JSONObject applies JSON string escaping. Encode.forJavaScript() emits \xNN escapes
+        // (e.g. for an apostrophe), which are not valid JSON and broke the AJAX login. The consumer
+        // (login/3rdpartyLogin.jsp) inserts the value with jQuery .text(), so it is never parsed as HTML.
+        json.put("providerName", prov.getFormattedName());
         json.put("providerNo", prov.getProviderNo());
         response.setContentType("text/x-json");
         json.write(response.getWriter());
