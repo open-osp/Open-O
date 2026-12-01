@@ -66,15 +66,12 @@
     <link href="<%=request.getContextPath() %>/library/bootstrap/3.0.0/css/bootstrap.css" rel="stylesheet">
     <style>
       body {
-        padding-top: 40px;
-        padding-bottom: 40px;
         background-color: #f5f5f5;
       }
 
       .form-signin {
         max-width: 300px;
         padding: 19px 29px 29px;
-        margin: 0 auto 20px;
         background-color: #fff;
         border: 1px solid #e5e5e5;
         -webkit-border-radius: 5px;
@@ -147,11 +144,11 @@
     <body style="background-color:white">
     
     	<div class="container">
-    		<div class="row">
-    			<div class="col-sm-5">
+    		<div style="display: flex;flex-direction: column;align-content: center; justify-content: center;">
+    			<div>
 					<div style="margin-top:25px;">
                         <a target="_blank" href="${ LoginResourceBean.supportLink }" id="supportImageLink" >
-                            <img width="150px" src="${ pageContext.request.contextPath }/loginResource/supportLogo.png" alt="Support Image"
+                            <img width="300px" src="${ pageContext.request.contextPath }/loginResource/supportLogo.png" alt="Support Image"
                                  onerror="this.style.display='none'; document.getElementById('supportImageLink').style.display='none';">
                         </a>
 				       </div>    				
