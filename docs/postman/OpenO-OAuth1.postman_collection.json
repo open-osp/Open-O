@@ -1,0 +1,331 @@
+{
+	"info": {
+		"_postman_id": "6c1f0f4e-2b8a-4c55-9a4e-0e3a1b7d5f21",
+		"name": "OpenO EMR - OAuth 1.0a (/ws/oauth)",
+		"description": "Three-legged OAuth 1.0a flow against the Apache CXF endpoints exposed at `{{baseUrl}}/ws/oauth` (see `src/main/resources/applicationContextREST.xml`).\n\n## Endpoints\n| Step | Method | Path | Signed with |\n|---|---|---|---|\n| 1 Request token | POST | `/ws/oauth/initiate` | consumer key/secret (+ `oauth_callback`) |\n| 2 Authorize | GET (browser) | `/ws/oauth/authorize?oauth_token=...` | user logs in on `login/3rdpartyLogin.jsp` |\n| 3 Access token | POST | `/ws/oauth/token` | consumer + request token/secret + `oauth_verifier` |\n| 4 API call | GET | `/ws/services/...` | consumer + access token/secret |\n\n## Prerequisites\n1. In OpenO, go to **Administration > Integration > REST Clients** (`admin/api/clients.jsp`) and add a client. Copy its **key** and **secret** into the collection variables `consumerKey` and `consumerSecret`.\n2. **Callback rule:** the client record has no separate callback URI, so CXF only accepts an `oauth_callback` that **starts with the client's registered URI**. A callback of `oob` is rejected. Example: register the client URI as `https://oauth.pstmn.io` and keep `callbackUrl` = `https://oauth.pstmn.io/v1/callback`. You can also use something like `http://localhost/cb` for both. The browser doesn't need to load the page; you only need the URL it redirects to.\n3. Set `baseUrl` to the server **including the context path**, e.g. `https://emr.example.org/oscar`.\n\n## Running the flow\n1. Send **1 - Get Request Token**. The test script stores `requestToken` and `requestTokenSecret`.\n2. Send **2 - Authorize (open in browser)**. The Postman console (View > Show Postman Console) prints the authorize URL. Open it in a browser, log in, and click **Authorize**. The browser is redirected to `callbackUrl?oauth_token=...&oauth_verifier=...`.\n3. Copy the `oauth_verifier` value, or paste the **whole redirect URL**, into the collection variable `oauthVerifier`. Then send **3 - Get Access Token**. The script stores `accessToken` and `accessTokenSecret`.\n4. Send **4 - OAuth Info (signed API call)** to check that the access token works. Duplicate it to call other `/ws/services/...` endpoints.\n\nRequest tokens expire after 1 hour (`OscarOAuthDataProvider.getRequestToken`).\n\n## Troubleshooting\n- **401 on step 1:** unknown consumer key, or a bad signature. If the server is behind a reverse proxy or TLS terminator, the URL Tomcat sees (scheme, host, port) must match `baseUrl`, or the HMAC signature won't match.\n- **400 on step 1:** the `oauth_callback` doesn't start with the client's registered URI.\n- **500 \"Media type value can not be null\" on step 1:** no OAuth parameters arrived (missing `Authorization` header). Make sure the request's Auth tab is OAuth 1.0 with *Add auth data to* = Request Headers.\n- **400 on the browser Authorize submit:** the session authenticity token didn't match. Restart from step 1 in a fresh browser session.\n- **401 on step 3:** the request token expired, was already used, or the verifier is wrong.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "1 - Get Request Token",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Clear any tokens left over from a previous run so they are not signed into this request.",
+							"['requestToken', 'requestTokenSecret', 'oauthVerifier', 'accessToken', 'accessTokenSecret'].forEach(function (k) {",
+							"    pm.collectionVariables.set(k, '');",
+							"});",
+							"",
+							"if (!pm.collectionVariables.get('consumerKey') || !pm.collectionVariables.get('consumerSecret')) {",
+							"    throw new Error('Set the collection variables consumerKey and consumerSecret first.');",
+							"}"
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"function parseForm(body) {",
+							"    var out = {};",
+							"    (body || '').trim().split('&').forEach(function (pair) {",
+							"        if (!pair) { return; }",
+							"        var i = pair.indexOf('=');",
+							"        var k = i < 0 ? pair : pair.substring(0, i);",
+							"        var v = i < 0 ? '' : pair.substring(i + 1);",
+							"        out[decodeURIComponent(k.replace(/\\+/g, ' '))] = decodeURIComponent(v.replace(/\\+/g, ' '));",
+							"    });",
+							"    return out;",
+							"}",
+							"",
+							"pm.test('Status is 200', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"var params = parseForm(pm.response.text());",
+							"",
+							"pm.test('Response contains oauth_token and oauth_token_secret', function () {",
+							"    pm.expect(params.oauth_token, 'oauth_token').to.be.a('string').and.not.empty;",
+							"    pm.expect(params.oauth_token_secret, 'oauth_token_secret').to.be.a('string').and.not.empty;",
+							"});",
+							"",
+							"pm.test('Callback confirmed', function () {",
+							"    pm.expect(params.oauth_callback_confirmed).to.eql('true');",
+							"});",
+							"",
+							"if (params.oauth_token) {",
+							"    pm.collectionVariables.set('requestToken', params.oauth_token);",
+							"    pm.collectionVariables.set('requestTokenSecret', params.oauth_token_secret);",
+							"",
+							"    var authorizeUrl = pm.collectionVariables.replaceIn('{{baseUrl}}') + '/ws/oauth/authorize?oauth_token=' + encodeURIComponent(params.oauth_token);",
+							"    pm.collectionVariables.set('authorizeUrl', authorizeUrl);",
+							"    console.log('Request token obtained. Open this URL in a browser to authorize:\\n' + authorizeUrl);",
+							"}"
+						]
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "oauth1",
+					"oauth1": [
+						{ "key": "consumerKey", "value": "{{consumerKey}}", "type": "string" },
+						{ "key": "consumerSecret", "value": "{{consumerSecret}}", "type": "string" },
+						{ "key": "token", "value": "", "type": "string" },
+						{ "key": "tokenSecret", "value": "", "type": "string" },
+						{ "key": "callback", "value": "{{callbackUrl}}", "type": "string" },
+						{ "key": "signatureMethod", "value": "HMAC-SHA1", "type": "string" },
+						{ "key": "version", "value": "1.0", "type": "string" },
+						{ "key": "addParamsToHeader", "value": true, "type": "boolean" },
+						{ "key": "addEmptyParamsToSign", "value": false, "type": "boolean" },
+						{ "key": "includeBodyHash", "value": false, "type": "boolean" }
+					]
+				},
+				"method": "POST",
+				"header": [
+					{ "key": "Accept", "value": "application/x-www-form-urlencoded" }
+				],
+				"url": {
+					"raw": "{{baseUrl}}/ws/oauth/initiate",
+					"host": ["{{baseUrl}}"],
+					"path": ["ws", "oauth", "initiate"]
+				},
+				"description": "Obtains a temporary request token (`OscarRequestTokenService` -> CXF `RequestTokenHandler`). Signed with the consumer key and secret only. `oauth_callback` must start with the client's registered URI."
+			},
+			"response": []
+		},
+		{
+			"name": "2 - Authorize (open in browser)",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"if (!pm.collectionVariables.get('requestToken')) {",
+							"    throw new Error('No requestToken - run \"1 - Get Request Token\" first.');",
+							"}",
+							"console.log('Open this URL in a browser, log in and click Authorize:\\n' + pm.collectionVariables.replaceIn('{{baseUrl}}/ws/oauth/authorize?oauth_token={{requestToken}}'));",
+							"console.log('After the redirect, copy oauth_verifier (or the whole redirect URL) into the collection variable \"oauthVerifier\".');"
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Authorize page reachable (login form is rendered by login/3rdpartyLogin.jsp)', function () {",
+							"    pm.expect(pm.response.code).to.be.oneOf([200, 302, 303]);",
+							"});",
+							"",
+							"// Postman has no browser session, so this request only checks the token is accepted.",
+							"// Authorization itself must be completed in a real browser (see console output)."
+						]
+					}
+				}
+			],
+			"protocolProfileBehavior": {
+				"followRedirects": false
+			},
+			"request": {
+				"auth": { "type": "noauth" },
+				"method": "GET",
+				"header": [
+					{ "key": "Accept", "value": "text/html" }
+				],
+				"url": {
+					"raw": "{{baseUrl}}/ws/oauth/authorize?oauth_token={{requestToken}}",
+					"host": ["{{baseUrl}}"],
+					"path": ["ws", "oauth", "authorize"],
+					"query": [
+						{ "key": "oauth_token", "value": "{{requestToken}}" }
+					]
+				},
+				"description": "**Complete this step in a browser.** The authorize page needs an interactive OpenO login (username, password, PIN, and MFA if enabled). Sending it from Postman only checks that the request token is accepted and the page renders.\n\nAfter you click **Authorize**, the browser redirects to `{{callbackUrl}}?oauth_token=...&oauth_verifier=...`. Put the verifier, or the full redirect URL, into the `oauthVerifier` collection variable."
+			},
+			"response": []
+		},
+		{
+			"name": "3 - Get Access Token",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"if (!pm.collectionVariables.get('requestToken') || !pm.collectionVariables.get('requestTokenSecret')) {",
+							"    throw new Error('No request token - run \"1 - Get Request Token\" first.');",
+							"}",
+							"",
+							"var v = (pm.collectionVariables.get('oauthVerifier') || '').trim();",
+							"if (!v) {",
+							"    throw new Error('Set the collection variable \"oauthVerifier\" (from the browser redirect after authorizing).');",
+							"}",
+							"",
+							"// Allow pasting the whole callback URL; pull out oauth_verifier (and sanity-check oauth_token).",
+							"if (v.indexOf('oauth_verifier=') !== -1) {",
+							"    var query = v.substring(v.indexOf('?') + 1).split('#')[0];",
+							"    var found = {};",
+							"    query.split('&').forEach(function (pair) {",
+							"        var i = pair.indexOf('=');",
+							"        if (i > 0) { found[decodeURIComponent(pair.substring(0, i))] = decodeURIComponent(pair.substring(i + 1).replace(/\\+/g, ' ')); }",
+							"    });",
+							"    if (found.oauth_token && found.oauth_token !== pm.collectionVariables.get('requestToken')) {",
+							"        console.warn('Redirect oauth_token (' + found.oauth_token + ') does not match stored requestToken - did you re-run step 1?');",
+							"    }",
+							"    v = found.oauth_verifier;",
+							"}",
+							"pm.collectionVariables.set('oauthVerifier', v);"
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"function parseForm(body) {",
+							"    var out = {};",
+							"    (body || '').trim().split('&').forEach(function (pair) {",
+							"        if (!pair) { return; }",
+							"        var i = pair.indexOf('=');",
+							"        var k = i < 0 ? pair : pair.substring(0, i);",
+							"        var v = i < 0 ? '' : pair.substring(i + 1);",
+							"        out[decodeURIComponent(k.replace(/\\+/g, ' '))] = decodeURIComponent(v.replace(/\\+/g, ' '));",
+							"    });",
+							"    return out;",
+							"}",
+							"",
+							"pm.test('Status is 200', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"var params = parseForm(pm.response.text());",
+							"",
+							"pm.test('Response contains access oauth_token and oauth_token_secret', function () {",
+							"    pm.expect(params.oauth_token, 'oauth_token').to.be.a('string').and.not.empty;",
+							"    pm.expect(params.oauth_token_secret, 'oauth_token_secret').to.be.a('string').and.not.empty;",
+							"});",
+							"",
+							"if (params.oauth_token) {",
+							"    pm.collectionVariables.set('accessToken', params.oauth_token);",
+							"    pm.collectionVariables.set('accessTokenSecret', params.oauth_token_secret);",
+							"    // The request token is single-use; clear it so it is not reused by mistake.",
+							"    pm.collectionVariables.set('requestToken', '');",
+							"    pm.collectionVariables.set('requestTokenSecret', '');",
+							"    pm.collectionVariables.set('oauthVerifier', '');",
+							"    console.log('Access token obtained: ' + params.oauth_token);",
+							"}"
+						]
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "oauth1",
+					"oauth1": [
+						{ "key": "consumerKey", "value": "{{consumerKey}}", "type": "string" },
+						{ "key": "consumerSecret", "value": "{{consumerSecret}}", "type": "string" },
+						{ "key": "token", "value": "{{requestToken}}", "type": "string" },
+						{ "key": "tokenSecret", "value": "{{requestTokenSecret}}", "type": "string" },
+						{ "key": "verifier", "value": "{{oauthVerifier}}", "type": "string" },
+						{ "key": "signatureMethod", "value": "HMAC-SHA1", "type": "string" },
+						{ "key": "version", "value": "1.0", "type": "string" },
+						{ "key": "addParamsToHeader", "value": true, "type": "boolean" },
+						{ "key": "addEmptyParamsToSign", "value": false, "type": "boolean" },
+						{ "key": "includeBodyHash", "value": false, "type": "boolean" }
+					]
+				},
+				"method": "POST",
+				"header": [
+					{ "key": "Accept", "value": "application/x-www-form-urlencoded" }
+				],
+				"url": {
+					"raw": "{{baseUrl}}/ws/oauth/token",
+					"host": ["{{baseUrl}}"],
+					"path": ["ws", "oauth", "token"]
+				},
+				"description": "Exchanges the authorized request token and verifier for an access token (CXF `AccessTokenService`). Signed with the consumer secret and the request token secret."
+			},
+			"response": []
+		},
+		{
+			"name": "4 - OAuth Info (signed API call)",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"if (!pm.collectionVariables.get('accessToken')) {",
+							"    throw new Error('No accessToken - complete steps 1-3 first.');",
+							"}"
+						]
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"pm.test('Status is 200', function () {",
+							"    pm.response.to.have.status(200);",
+							"});",
+							"",
+							"pm.test('Returns provider/login JSON (not an error string)', function () {",
+							"    var json = pm.response.json();",
+							"    pm.expect(json).to.have.property('login');",
+							"    pm.expect(json).to.have.property('provider');",
+							"    console.log('Authenticated as provider ' + json.login + ', roles: ' + JSON.stringify(json.roles));",
+							"});"
+						]
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "oauth1",
+					"oauth1": [
+						{ "key": "consumerKey", "value": "{{consumerKey}}", "type": "string" },
+						{ "key": "consumerSecret", "value": "{{consumerSecret}}", "type": "string" },
+						{ "key": "token", "value": "{{accessToken}}", "type": "string" },
+						{ "key": "tokenSecret", "value": "{{accessTokenSecret}}", "type": "string" },
+						{ "key": "signatureMethod", "value": "HMAC-SHA1", "type": "string" },
+						{ "key": "version", "value": "1.0", "type": "string" },
+						{ "key": "addParamsToHeader", "value": true, "type": "boolean" },
+						{ "key": "addEmptyParamsToSign", "value": false, "type": "boolean" },
+						{ "key": "includeBodyHash", "value": false, "type": "boolean" }
+					]
+				},
+				"method": "GET",
+				"header": [
+					{ "key": "Accept", "value": "application/json" }
+				],
+				"url": {
+					"raw": "{{baseUrl}}/ws/services/oauth/info",
+					"host": ["{{baseUrl}}"],
+					"path": ["ws", "services", "oauth", "info"]
+				},
+				"description": "Calls `OAuthStatusService` (`/ws/services/oauth/info`) through `OAuthRequestFilter`. Returns the provider tied to the access token. Duplicate this request, keeping the same Auth settings, to call other `/ws/services/...` REST endpoints."
+			},
+			"response": []
+		}
+	],
+	"variable": [
+		{ "key": "baseUrl", "value": "https://localhost:8443/oscar", "type": "string", "description": "Server URL including context path, no trailing slash" },
+		{ "key": "consumerKey", "value": "", "type": "string", "description": "REST client key from Admin > REST Clients" },
+		{ "key": "consumerSecret", "value": "", "type": "string", "description": "REST client secret from Admin > REST Clients" },
+		{ "key": "callbackUrl", "value": "https://oauth.pstmn.io/v1/callback", "type": "string", "description": "Must START WITH the client's registered URI (oob is rejected)" },
+		{ "key": "requestToken", "value": "", "type": "string" },
+		{ "key": "requestTokenSecret", "value": "", "type": "string" },
+		{ "key": "authorizeUrl", "value": "", "type": "string" },
+		{ "key": "oauthVerifier", "value": "", "type": "string", "description": "Paste the oauth_verifier, or the full browser redirect URL, after authorizing" },
+		{ "key": "accessToken", "value": "", "type": "string" },
+		{ "key": "accessTokenSecret", "value": "", "type": "string" }
+	]
+}
