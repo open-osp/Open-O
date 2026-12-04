@@ -737,8 +737,7 @@ public final class RxWriteScriptAction extends DispatchAction {
 					String durationUnit = rx.getDurationUnit();
 					double nPerDay = 0d;
 					double nDays = 0d;
-					if (rx.getUnitName() != null || takeMin.equals("0") || takeMax.equals("0") || frequency.equals("")) {
-					} else {
+					if (rx.getUnitName() == null && !takeMin.equals("0") && !takeMax.equals("0") && frequency != null && !frequency.isEmpty()) {
 						if (durationUnit == null || durationUnit.isEmpty()){
 							durationUnit = "D";
 						}
