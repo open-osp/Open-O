@@ -627,7 +627,8 @@ public final class LoginAction extends DispatchAction {
         Object providerNoAttribute = session.getAttribute("providerNo");
         if (providerNoAttribute == null) {
             session.removeAttribute("cl");
-            if (session.getAttribute(SessionConstants.LOGGED_IN_PROVIDER) != null) {
+            LoggedInInfo existingLoggedInInfo = LoggedInInfo.getLoggedInInfoFromSession(session);
+            if (existingLoggedInInfo != null && existingLoggedInInfo.getLoggedInProvider() != null) {
                 logger.warn("Post-authentication flow replayed for an already logged in session; redirecting to the provider landing page.");
                 return mapping.findForward("provider");
             }
