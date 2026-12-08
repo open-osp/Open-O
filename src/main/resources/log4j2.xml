@@ -5,7 +5,7 @@
 <!--            <Log4j1XmlLayout />-->
 <!--        </File>-->
         <Console name="Console" target="SYSTEM_OUT">
-            <PatternLayout pattern="%d %-5p %C{2} (%F:%L) - %m%n"/>
+	        <PatternLayout pattern="%d %-5p %C{2} (%F:%L) - %enc{%m}{CRLF}%n"/>
         </Console>
 <!--        <RollingFile name="rollingFile"-->
 <!--                     fileName="logs/oscar.log" filePattern="logs/oscar-%d{yyyy-MM-dd-HH-mm}-%i.log">-->
