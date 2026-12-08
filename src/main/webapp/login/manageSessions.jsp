@@ -36,6 +36,17 @@
     <c:set var="ctx" value="${ pageContext.request.contextPath }" scope="page"/>
     <link rel="stylesheet" href="${ctx}/library/bootstrap/5.0.2/css/bootstrap.min.css" type="text/css"/>
     <script type="text/javascript" src="${ctx}/library/bootstrap/5.0.2/js/bootstrap.min.js"></script>
+    <script type="text/javascript">
+        // Block repeat submissions (e.g. double-click). Buttons are not disabled because a
+        // disabled submit button would drop its sessionChoice value from the request.
+        function preventDoubleSubmit(form) {
+            if (form.dataset.submitted === "true") {
+                return false;
+            }
+            form.dataset.submitted = "true";
+            return true;
+        }
+    </script>
 </head>
 <body>
 <div class="container p-5 d-flex align-items-center justify-content-center">
@@ -49,7 +60,8 @@
             </p>
             <p class="text-muted">Please choose how you want to proceed:</p>
 
-            <form action="<%= request.getContextPath() %>/session/loginManageSessions.do" method="post">
+            <form action="<%= request.getContextPath() %>/session/loginManageSessions.do" method="post"
+                  onsubmit="return preventDoubleSubmit(this);">
                 <input type="hidden" name="manageSessionsFlow" value="${requestScope.manageSessionFlow}"/>
 
                 <div class="row g-2 mt-2">

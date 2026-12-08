@@ -619,7 +619,23 @@ public final class LoginAction extends DispatchAction {
 
         HttpSession session = request.getSession();
 
-        String providerNo = session.getAttribute("providerNo").toString();
+        /*
+         * "providerNo" is removed from the session once this flow completes. A null value here means the
+         * request is a replay of an already-completed login step (double-click, browser back/refresh, or a
+         * second tab sharing the same session cookie).
+         */
+        Object providerNoAttribute = session.getAttribute("providerNo");
+        if (providerNoAttribute == null) {
+            session.removeAttribute("cl");
+            LoggedInInfo existingLoggedInInfo = LoggedInInfo.getLoggedInInfoFromSession(session);
+            if (existingLoggedInInfo != null && existingLoggedInInfo.getLoggedInProvider() != null) {
+                logger.warn("Post-authentication flow replayed for an already logged in session; redirecting to the provider landing page.");
+                return mapping.findForward("provider");
+            }
+            logger.warn("Post-authentication flow requested without an authenticated provider in session; forcing logout.");
+            return mapping.findForward("failure");
+        }
+        String providerNo = providerNoAttribute.toString();
 
         String default_pmm = this.processProviderUserConfiguration(session, providerNo);
 
@@ -667,6 +683,7 @@ public final class LoginAction extends DispatchAction {
 
 
         session.removeAttribute("providerNo");
+        session.removeAttribute("cl");
 
         // >> 9. Standard Response Handling
         logger.debug("rendering standard response : " + where);
