@@ -580,7 +580,7 @@ public class DrugDaoImpl extends AbstractDaoImpl<Drug> implements DrugDao {
     @Override
     public List<String> findSpecialInstructions() {
         Query query = entityManager.createQuery(
-                "SELECT DISTINCT d.special_instruction from Drug d where d.special_instruction IS NOT NULL");
+                "SELECT DISTINCT d.special_instruction from Drug d where d.special_instruction IS NOT NULL and d.special_instruction <> ''");
         return query.getResultList();
     }
 

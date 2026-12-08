@@ -1484,23 +1484,15 @@ public class RxUtil {
 	}
 
 	public static String getSpecialInstructions() {
-		String retStr = "";
-		RxCodesData codesData = new RxCodesData();
-		String[] specArr = codesData.getSpecialInstructions();
-		List<String> specList = Arrays.asList(specArr);
-		// get all past record spec inst from drugs table
-		
-		DrugDao dao = SpringUtils.getBean(DrugDao.class);
-		List<String> resultSpecInst = dao.findSpecialInstructions();
-		resultSpecInst.addAll(specList);
-		Set<String> specIntSet = new HashSet<String>(resultSpecInst);//remove duplicates
-		specArr = specIntSet.toArray(specArr);
-		for (int i = 0; i < specArr.length; i++) {
-			retStr += specArr[i];
-			if (i < specArr.length - 1) retStr += "*"; //use * as a delimiter
-		}
-		return retStr;
+		// configured special instructions, followed by all past special instructions from the drugs table.
+		// LinkedHashSet removes duplicates while keeping a stable order.
+		Set<String> specInstSet = new LinkedHashSet<String>();
+		Collections.addAll(specInstSet, new RxCodesData().getSpecialInstructions());
+		DrugDao drugDao = SpringUtils.getBean(DrugDao.class);
+		specInstSet.addAll(drugDao.findSpecialInstructions());
+		specInstSet.remove(null);
 
+		return String.join("*", specInstSet); // use * as a delimiter
 	}
 
 	public static String findInterDrugStr(final UserPropertyDAO propDAO, String provider, final RxSessionBean bean) {
