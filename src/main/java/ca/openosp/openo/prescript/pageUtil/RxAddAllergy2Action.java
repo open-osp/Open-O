@@ -32,6 +32,7 @@ import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 
+import ca.openosp.openo.prescript.util.RxDrugRef;
 import ca.openosp.openo.prescript.util.RxUtil;
 import ca.openosp.openo.commn.model.Allergy;
 import ca.openosp.openo.commn.model.PartialDate;
@@ -119,13 +120,18 @@ public final class RxAddAllergy2Action extends ActionSupport {
 
 
             if (! "0".equals(type) && ! id.isEmpty() && ! "0".equals(id)){
-            RxDrugData drugData = new RxDrugData();
-            try {
-                RxDrugData.DrugMonograph f = drugData.getDrug(id);
-                allergy.setRegionalIdentifier(f.regionalIdentifier);
-	                allergy.setAtc(f.getAtc());
-            } catch (Exception e) {
-                MiscUtils.getLogger().error("Error", e);
+            if (String.valueOf(RxDrugRef.CAT_ATC).equals(type)) {
+                // ATC class selections carry the ATC code itself, not a numeric drugref drug id.
+                allergy.setAtc(id);
+            } else {
+                RxDrugData drugData = new RxDrugData();
+                try {
+                    RxDrugData.DrugMonograph f = drugData.getDrug(id);
+                    allergy.setRegionalIdentifier(f.regionalIdentifier);
+                    allergy.setAtc(f.getAtc());
+                } catch (Exception e) {
+                    MiscUtils.getLogger().error("Error", e);
+                }
             }
         }
 
