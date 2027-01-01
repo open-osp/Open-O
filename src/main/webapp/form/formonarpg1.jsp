@@ -381,9 +381,7 @@
                 var mm = eval(str_date.substring(eval(str_date.indexOf("/") + 1), str_date.lastIndexOf("/")) - 1);
                 var dd = str_date.substring(eval(str_date.lastIndexOf("/") + 1));
                 var calDate = new Date();
-                calDate.setFullYear(yyyy);
-                calDate.setDate(dd);
-                calDate.setMonth(mm);
+                calDate.setFullYear(yyyy, mm, dd);
                 calDate.setHours("0");
 
                 calDate.setDate(calDate.getDate() + 280);
