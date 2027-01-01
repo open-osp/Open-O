@@ -1466,7 +1466,7 @@
                     var dd = str_date.substring(eval(str_date.lastIndexOf("/") + 1));
                     var calDate = new Date(yyyy, mm, dd);
 
-                    calDate.setTime(eval(calDate.getTime() + (280 * 86400000)));
+                    calDate.setDate(calDate.getDate() + 280);
 
                     varMonth1 = calDate.getMonth() + 1;
                     varMonth1 = varMonth1 > 9 ? varMonth1 : ("0" + varMonth1);
